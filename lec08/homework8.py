@@ -5,14 +5,10 @@ def waveform_to_frames(waveform, frame_length, step):
     '''
     Chop a waveform into overlapping frames.
     '''
-    num_frames = 1 + (len(waveform) - frame_length) // step
-
-    frames = np.zeros((num_frames, frame_length))
-
-    for i in range(num_frames):
-        start = i * step
-        end = start + frame_length
-        frames[i, :] = waveform[start:end]
+    frames = np.array([
+        waveform[m:m+frame_length]
+        for m in range(0, len(waveform)-frame_length, step)
+    ])
 
     return frames
 
@@ -21,19 +17,50 @@ def frames_to_mstft(frames):
     '''
     Take the magnitude FFT of every row of the frames matrix.
     '''
-    mstft = np.abs(np.fft.fft(frames, axis=1))
+    dft = np.fft.fft(frames, axis=1)
 
-    return mstft
+    return np.abs(dft)
 
 
 def mstft_to_spectrogram(mstft):
     '''
     Convert magnitude short-time Fourier transform to decibels.
     '''
-    threshold = 0.001 * np.amax(mstft)
+    clipped_mstft = np.maximum(0.001*np.amax(mstft), mstft)
 
-    mstft = np.maximum(threshold, mstft)
+    spectrogram = 20 * np.log10(clipped_mstft)
 
-    spectrogram = 20 * np.log10(mstft)
+    return spectrogram
+
+import numpy as np
+
+def waveform_to_frames(waveform, frame_length, step):
+    '''
+    Chop a waveform into overlapping frames.
+    '''
+    frames = np.array([
+        waveform[m:m+frame_length]
+        for m in range(0, len(waveform)-frame_length, step)
+    ])
+
+    return frames
+
+
+def frames_to_mstft(frames):
+    '''
+    Take the magnitude FFT of every row of the frames matrix.
+    '''
+    dft = np.fft.fft(frames, axis=1)
+
+    return np.abs(dft)
+
+
+def mstft_to_spectrogram(mstft):
+    '''
+    Convert magnitude short-time Fourier transform to decibels.
+    '''
+    clipped_mstft = np.maximum(0.001*np.amax(mstft), mstft)
+
+    spectrogram = 20 * np.log10(clipped_mstft)
 
     return spectrogram

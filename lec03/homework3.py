@@ -1,11 +1,8 @@
-
 def words2characters(words):
     characters = []
 
     for word in words:
-        word = str(word)
-
-        for character in word:
+        for character in str(word):
             characters.append(character)
             print(character)
 
@@ -13,18 +10,13 @@ def words2characters(words):
 
 
 words = ['Neshan']
-
 characters = words2characters(words)
 
-print("Characters list:", characters)
-
-def words2characters(words):
+print("Characters list:", characters)def words2characters(words):
     characters = []
 
     for word in words:
-        word = str(word)
-
-        for character in word:
+        for character in str(word):
             characters.append(character)
             print(character)
 
@@ -32,7 +24,6 @@ def words2characters(words):
 
 
 words = ['Neshan']
-
 characters = words2characters(words)
 
 print("Characters list:", characters)

@@ -26,4 +26,4 @@ print(words2characters(words))def words2characters(words):
 
 words = ['Neshan']
 
-print(words2characters(words))
+print("Characters list:", characters)print("Characters list:", characters)

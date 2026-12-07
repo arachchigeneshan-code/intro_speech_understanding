@@ -1,18 +1,28 @@
 
 def next_birthday(date, birthdays):
-    '''
-    Find the next birthday after the given date.
-
-    @param:
-    date - a tuple of two integers specifying (month, day)
-    birthdays - a dict mapping from date tuples to lists of names, for example,
-      birthdays[(1,10)] = list of all people with birthdays on January 10.
-
-    @return:
-    birthday - the next day, after given date, on which somebody has a birthday
-    list_of_names - list of all people with birthdays on that date
-    '''
-    birthday = (1,1)
+    birthday = (1, 1)
     list_of_names = []
+
+    for day in birthdays:
+        if day > date:
+            if birthday == (1, 1) or day < birthday:
+                birthday = day
+                list_of_names = birthdays[day]
+
     return birthday, list_of_names
-    
+
+
+# Example
+birthdays = {
+    (1, 10): ['John'],
+    (12, 07): ['Neshan'],
+    (5, 20): ['David'],
+    (8, 12): ['Sarah']
+}
+
+date = (3, 1)
+
+birthday, list_of_names = next_birthday(date, birthdays)
+
+print("Next birthday:", birthday)
+print("Name:", list_of_names)

@@ -1,52 +1,192 @@
+
 import numpy as np
 
 def VAD(waveform, Fs):
     '''
     Extract the segments that have energy greater than 10% of maximum.
-    Calculate the energy in frames that have 25ms frame length and 10ms frame step.
-    
-    @params:
-    waveform (np.ndarray(N)) - the waveform
-    Fs (scalar) - sampling rate
-    
-    @returns:
-    segments (list of arrays) - list of the waveform segments where energy is 
-       greater than 10% of maximum energy
     '''
-    raise RuntimeError("You need to change this part")
+    frame_length = int(0.025 * Fs)
+    step = int(0.010 * Fs)
+
+    frames = np.array([
+        waveform[m:m+frame_length]
+        for m in range(0, len(waveform)-frame_length+1, step)
+    ])
+
+    energy = np.sum(frames**2, axis=1)
+
+    threshold = 0.1 * np.amax(energy)
+
+    active = energy > threshold
+
+    changes = np.diff(np.concatenate(([False], active, [False])).astype(int))
+
+    starts = np.where(changes == 1)[0]
+    ends = np.where(changes == -1)[0]
+
+    segments = [
+        waveform[start*step:min((end-1)*step+frame_length, len(waveform))]
+        for start, end in zip(starts, ends)
+    ]
+
+    return segments
+
 
 def segments_to_models(segments, Fs):
     '''
-    Create a model spectrum from each segment:
-    Pre-emphasize each segment, then calculate its spectrogram with 4ms frame length and 2ms step,
-    then keep only the low-frequency half of each spectrum, then average the low-frequency spectra
-    to make the model.
-    
-    @params:
-    segments (list of arrays) - waveform segments that contain speech
-    Fs (scalar) - sampling rate
-    
-    @returns:
-    models (list of arrays) - average log spectra of pre-emphasized waveform segments
+    Create a model spectrum from each segment.
     '''
-    raise RuntimeError("You need to change this part")
+    models = []
+
+    frame_length = int(0.004 * Fs)
+    step = int(0.002 * Fs)
+
+    for segment in segments:
+
+        preemphasized = segment[1:] - segment[:-1]
+
+        frames = np.array([
+            preemphasized[m:m+frame_length]
+            for m in range(0, len(preemphasized)-frame_length+1, step)
+        ])
+
+        dft = np.fft.fft(frames, axis=1)
+
+        mstft = np.abs(dft)
+
+        low_frequency = mstft[:, :frame_length//2]
+
+        clipped_mstft = np.maximum(
+            0.001 * np.amax(low_frequency),
+            low_frequency
+        )
+
+        spectrogram = 20 * np.log10(clipped_mstft)
+
+        model = np.mean(spectrogram, axis=0)
+
+        models.append(model)
+
+    return models
+
 
 def recognize_speech(testspeech, Fs, models, labels):
     '''
-    Chop the testspeech into segments using VAD, convert it to models using segments_to_models,
-    then compare each test segment to each model using cosine similarity,
-    and output the label of the most similar model to each test segment.
-    
-    @params:
-    testspeech (array) - test waveform
-    Fs (scalar) - sampling rate
-    models (list of Y arrays) - list of model spectra
-    labels (list of Y strings) - one label for each model
-    
-    @returns:
-    sims (Y-by-K array) - cosine similarity of each model to each test segment
-    test_outputs (list of strings) - recognized label of each test segment
+    Recognize speech by comparing cosine similarity.
     '''
-    raise RuntimeError("You need to change this part")
+    segments = VAD(testspeech, Fs)
+
+    test_models = segments_to_models(segments, Fs)
+
+    sims = np.zeros((len(models), len(test_models)))
+
+    for i in range(len(models)):
+        for j in range(len(test_models)):
+
+            sims[i, j] = np.dot(models[i], test_models[j]) / (
+                np.linalg.norm(models[i]) *
+                np.linalg.norm(test_models[j])
+            )
+
+    test_outputs = [
+        labels[np.argmax(sims[:, j])]
+        for j in range(len(test_models))
+    ]
+
+    return sims, test_outputs
+
+import numpy as np
+
+def VAD(waveform, Fs):
+    '''
+    Extract the segments that have energy greater than 10% of maximum.
+    '''
+    frame_length = int(0.025 * Fs)
+    step = int(0.010 * Fs)
+
+    frames = np.array([
+        waveform[m:m+frame_length]
+        for m in range(0, len(waveform)-frame_length+1, step)
+    ])
+
+    energy = np.sum(frames**2, axis=1)
+
+    threshold = 0.1 * np.amax(energy)
+
+    active = energy > threshold
+
+    changes = np.diff(np.concatenate(([False], active, [False])).astype(int))
+
+    starts = np.where(changes == 1)[0]
+    ends = np.where(changes == -1)[0]
+
+    segments = [
+        waveform[start*step:min((end-1)*step+frame_length, len(waveform))]
+        for start, end in zip(starts, ends)
+    ]
+
+    return segments
 
 
+def segments_to_models(segments, Fs):
+    '''
+    Create a model spectrum from each segment.
+    '''
+    models = []
+
+    frame_length = int(0.004 * Fs)
+    step = int(0.002 * Fs)
+
+    for segment in segments:
+
+        preemphasized = segment[1:] - segment[:-1]
+
+        frames = np.array([
+            preemphasized[m:m+frame_length]
+            for m in range(0, len(preemphasized)-frame_length+1, step)
+        ])
+
+        dft = np.fft.fft(frames, axis=1)
+
+        mstft = np.abs(dft)
+
+        low_frequency = mstft[:, :frame_length//2]
+
+        clipped_mstft = np.maximum(
+            0.001 * np.amax(low_frequency),
+            low_frequency
+        )
+
+        spectrogram = 20 * np.log10(clipped_mstft)
+
+        model = np.mean(spectrogram, axis=0)
+
+        models.append(model)
+
+    return models
+
+
+def recognize_speech(testspeech, Fs, models, labels):
+    '''
+    Recognize speech by comparing cosine similarity.
+    '''
+    segments = VAD(testspeech, Fs)
+
+    test_models = segments_to_models(segments, Fs)
+
+    sims = np.zeros((len(models), len(test_models)))
+
+    for i in range(len(models)):
+        for j in range(len(test_models)):
+
+            sims[i, j] = np.dot(models[i], test_models[j]) / (
+                np.linalg.norm(models[i]) *
+                np.linalg.norm(test_models[j])
+            )
+
+    test_outputs = [
+        labels[np.argmax(sims[:, j])]
+        for j in range(len(test_models))
+    ]
+
+    return sims, test_outputs
